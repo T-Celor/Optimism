@@ -1,0 +1,47 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+:root {
+    --bg: #020617;
+    --text: #94a3b8;
+    --accent: #10b981;
+}
+
+body {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+/* AG Grid overrides for simple look */
+.ag-theme-quartz-dark {
+    --ag-background-color: #020617;
+    --ag-header-background-color: #020617;
+    --ag-odd-row-background-color: #020617;
+    --ag-border-color: #1e293b;
+    --ag-header-foreground-color: #64748b;
+    --ag-foreground-color: #94a3b8;
+}
+
+.ag-theme-quartz-dark .ag-header-cell-text {
+    text-transform: uppercase;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+}
+
+.ag-theme-quartz-dark .ag-row {
+    border-bottom-color: #0f172a !important;
+}
+
+.ag-theme-quartz-dark .ag-paging-panel {
+    border-top-color: #1e293b !important;
+    text-transform: uppercase;
+    font-size: 10px;
+    font-weight: 700;
+}

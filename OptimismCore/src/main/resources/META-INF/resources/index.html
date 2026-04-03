@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Optimism</title>
+
+    <!-- Dependencies -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@31.0.1/styles/ag-grid.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@31.0.1/styles/ag-theme-quartz-dark.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/ag-grid-community@31.0.1/dist/ag-grid-community.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <link rel="stylesheet" href="/shared/styles.css">
+    <style>
+        #app-content { min-height: calc(100vh - 80px); }
+        .ag-theme-quartz-dark {
+            --ag-background-color: #0a0f1c;
+            --ag-header-background-color: #0f172a;
+            --ag-border-color: #1e293b;
+        }
+        /* Simple scrollbar */
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #10b981; }
+    </style>
+</head>
+<body class="bg-[#020617] text-slate-300 antialiased selection:bg-emerald-500/30">
+
+    <div id="nav-container"></div> <!-- This will be populated by initBurgerMenu -->
+    <main id="app-content" class="container mx-auto px-4 py-8"></main>
+
+    <!-- Main Entry Point -->
+    <script type="module" src="/app/main.js"></script>
+</body>
+</html>
