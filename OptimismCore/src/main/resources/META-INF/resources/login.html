@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Login — GURU·TERMINAL</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="shared/styles.css"> <!-- Add this for consistency -->
+
+    <style>
+        /* Keep your existing styles or override if needed */
+        .input-field {
+            width: 100%;
+            background: #1f2937;
+            border: 1px solid #374151;
+            border-radius: 12px;
+            padding: 14px 18px;
+            color: #e2e8f0;
+            font-size: 14px;
+            margin-bottom: 16px;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+        .input-field:focus {
+            border-color: #10b981;
+            box-shadow: 0 0 0 3px rgba(16,185,129,0.1);
+        }
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: none;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: #000;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(16,185,129,0.3);
+        }
+        .btn-secondary {
+            background: transparent;
+            color: #94a3b8;
+            border: 1px solid #374151;
+            margin-top: 12px;
+        }
+        .btn-secondary:hover {
+            border-color: #10b981;
+            color: #10b981;
+        }
+        .error, .success {
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            font-size: 13px;
+            text-align: center;
+        }
+        .error { background: rgba(239,68,68,0.1); border: 1px solid #ef4444; color: #ef4444; }
+        .success { background: rgba(16,185,129,0.1); border: 1px solid #10b981; color: #10b981; }
+    </style>
+</head>
+<body class="bg-[#0a0f1c] flex items-center justify-center min-h-screen">
+
+<div class="login-container bg-[#111827] border border-[#1f2937] rounded-2xl p-12 w-full max-w-md shadow-2xl">
+    <div class="logo mx-auto mb-6">GT</div>
+    <h1 class="text-3xl font-bold text-center text-white mb-2">GURU·TERMINAL</h1>
+    <p class="text-center text-slate-400 text-sm mb-10">Institutional Access</p>
+
+    <div id="errorMsg" class="error hidden"></div>
+    <div id="successMsg" class="success hidden"></div>
+
+    <div id="loginForm">
+        <input type="text" id="loginUsername" class="input-field" placeholder="Username" autocomplete="username">
+        <div class="relative">
+            <input type="password" id="loginPassword" class="input-field" placeholder="Password" autocomplete="current-password">
+            <button type="button" onclick="togglePassword('loginPassword')" class="absolute right-4 top-4 text-slate-400">👁️</button>
+        </div>
+        <button onclick="login()" class="btn btn-primary mt-4">LOGIN</button>
+        <button onclick="showRegister()" class="btn btn-secondary">Create Account</button>
+    </div>
+
+    <div id="registerForm" class="hidden">
+        <input type="text" id="regUsername" class="input-field" placeholder="Choose Username" autocomplete="username">
+        <div class="relative">
+            <input type="password" id="regPassword" class="input-field" placeholder="Choose Password" autocomplete="new-password">
+            <button type="button" onclick="togglePassword('regPassword')" class="absolute right-4 top-4 text-slate-400">👁️</button>
+        </div>
+        <input type="password" id="regPasswordConfirm" class="input-field" placeholder="Confirm Password" autocomplete="new-password">
+        <button onclick="register()" class="btn btn-primary mt-4">REGISTER</button>
+        <button onclick="showLogin()" class="btn btn-secondary">Back to Login</button>
+    </div>
+</div>
+
+<script>
+    function togglePassword(id) {
+        const field = document.getElementById(id);
+        field.type = field.type === 'password' ? 'text' : 'password';
+    }
+
+    function showError(msg) {
+        const el = document.getElementById('errorMsg');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        document.getElementById('successMsg').classList.add('hidden');
+    }
+
+    function showSuccess(msg) {
+        const el = document.getElementById('successMsg');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        document.getElementById('errorMsg').classList.add('hidden');
+    }
+
+    function hideMessages() {
+        document.getElementById('errorMsg').classList.add('hidden');
+        document.getElementById('successMsg').classList.add('hidden');
+    }
+
+    function showRegister() {
+        document.getElementById('loginForm').classList.add('hidden');
+        document.getElementById('registerForm').classList.remove('hidden');
+        hideMessages();
+    }
+
+    function showLogin() {
+        document.getElementById('registerForm').classList.add('hidden');
+        document.getElementById('loginForm').classList.remove('hidden');
+        hideMessages();
+    }
+
+    async function login() {
+        hideMessages();
+        const username = document.getElementById('loginUsername').value.trim();
+        const password = document.getElementById('loginPassword').value;
+
+        if (!username || !password) {
+            showError('Username and password required');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                localStorage.setItem('guruUserId', data.userId);
+                localStorage.setItem('guruUsername', data.username);
+                showSuccess('Login successful — redirecting...');
+                setTimeout(() => window.location.href = 'screener.html', 1200);
+            } else {
+                showError(data.error || 'Invalid credentials');
+            }
+        } catch (err) {
+            showError('Network error — please try again');
+            console.error(err);
+        }
+    }
+
+    async function register() {
+        hideMessages();
+        const username = document.getElementById('regUsername').value.trim();
+        const password = document.getElementById('regPassword').value;
+        const confirm = document.getElementById('regPasswordConfirm').value;
+
+        if (!username || !password || !confirm) {
+            showError('All fields required');
+            return;
+        }
+        if (password !== confirm) {
+            showError('Passwords do not match');
+            return;
+        }
+        if (password.length < 4) {
+            showError('Password must be at least 4 characters');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                showSuccess('Account created! Logging you in...');
+                localStorage.setItem('guruUserId', data.userId);
+                localStorage.setItem('guruUsername', data.username);
+                setTimeout(() => window.location.href = 'screener.html', 1500);
+            } else {
+                showError(data.error || 'Registration failed');
+            }
+        } catch (err) {
+            showError('Network error — please try again');
+            console.error(err);
+        }
+    }
+
+    // Enter key support
+    document.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            if (!document.getElementById('loginForm').classList.contains('hidden')) {
+                login();
+            } else {
+                register();
+            }
+        }
+    });
+
+    // Redirect if already logged in
+    if (localStorage.getItem('guruUserId')) {
+        window.location.href = 'screener.html';
+    }
+</script>
+</body>
+</html>

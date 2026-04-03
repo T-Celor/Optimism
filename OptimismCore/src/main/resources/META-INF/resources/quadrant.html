@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GURU·TERMINAL — Gavekal Matrix</title>
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@35.1.0/styles/ag-grid.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@35.1.0/styles/ag-theme-quartz-dark.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/ag-grid-community@35.1.0/dist/ag-grid-community.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <link rel="stylesheet" href="shared/styles.css">
+    <script src="shared/common.js"></script>
+
+    <style>
+        body { font-size: 13px; line-height: 1.35; }
+        .quadrant-matrix {
+            position: relative;
+            width: 100%;
+            max-width: 620px;
+            height: 620px;
+            margin: 0 auto 1.5rem;
+            border: 2px solid rgba(45,45,74,0.8);
+            border-radius: 16px;
+            overflow: hidden;
+            background: rgba(15,23,42,0.65);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.6);
+        }
+
+        .axis-label {
+            position: absolute;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+        }
+        .axis-x { bottom: 0.5rem; left: 50%; transform: translateX(-50%); }
+        .axis-y { top: 50%; left: -3rem; transform: translateY(-50%) rotate(-90deg); }
+
+        .zero-line {
+            position: absolute;
+            background: rgba(255,255,255,0.28);
+            pointer-events: none;
+        }
+
+        .quadrant {
+            position: absolute;
+            width: 50%;
+            height: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: rgba(255,255,255,0.9);
+            text-align: center;
+            padding: 1.2rem;
+            box-sizing: border-box;
+        }
+
+        .q1 { top: 0; left: 0; background: rgba(239,68,68,0.10); }
+        .q2 { top: 0; right: 0; background: rgba(16,185,129,0.10); }
+        .q3 { bottom: 0; left: 0; background: rgba(239,68,68,0.06); }
+        .q4 { bottom: 0; right: 0; background: rgba(16,185,129,0.06); }
+
+        .current-dot {
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 30px rgba(16, 185, 129, 0.8), inset 0 0 8px rgb(16, 185, 129);
+            animation: pulse 2s infinite ease-in-out;
+            z-index: 30;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+            50% { transform: translate(-50%, -50%) scale(1.18); opacity: 0.85; }
+        }
+
+        .regime-title {
+            font-size: 2.5rem;
+            font-weight: 900;
+            line-height: 1.1;
+            margin-bottom: 0.5rem;
+        }
+    </style>
+</head>
+<body class="bg-[#0a0f1c] min-h-screen">
+
+<div id="nav-container" class="fixed top-4 left-4 z-50"></div>
+
+<div class="container pt-20 pb-12 px-4 md:px-8 max-w-6xl mx-auto">
+
+    <!-- Header -->
+    <div class="terminal-header mb-8">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div class="flex items-center gap-4">
+                <div class="logo w-10 h-10 text-lg">GT</div>
+                <div>
+                    <h1 class="text-2xl font-bold">GURU·TERMINAL</h1>
+                    <p class="text-xs text-emerald-400 uppercase tracking-widest mt-1">Macro Dashboard</p>
+                </div>
+            </div>
+        </div>
+        <div class="mt-4 text-right text-xs text-slate-400">
+            Last: <span id="lastUpdate">—</span> • <span id="syncStatus">Loading…</span>
+        </div>
+    </div>
+
+    <!-- Loading / Error -->
+    <div id="loadingState" class="text-center py-24 card">
+        <div class="loading-spinner mb-6"></div>
+        <p class="text-slate-300 text-base">Loading macro regime…</p>
+    </div>
+
+    <div id="errorState" class="hidden max-w-lg mx-auto">
+        <div class="error-box p-6 rounded-xl">
+            <p class="font-medium mb-3">Failed to load data</p>
+            <p id="errorMessage" class="text-sm mb-4"></p>
+            <button onclick="fetchGavekalData()" class="px-6 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm rounded-lg transition">
+                Retry
+            </button>
+        </div>
+    </div>
+
+    <!-- Main content -->
+    <div id="mainContent" class="hidden space-y-10">
+        <!-- Current Regime -->
+        <div class="quadrant-card text-center card">
+            <h2 class="text-xl font-semibold mb-4 uppercase tracking-wide" id="regimeTitle">Current Regime</h2>
+            <div id="currentQuadrant" class="regime-title text-amber-400"></div>
+            <div id="currentAction" class="text-lg font-medium text-slate-200 mb-6"></div>
+            <div class="flex justify-center gap-12 text-sm">
+                <div>Growth: <span id="growthValueBig" class="font-bold text-emerald-400"></span></div>
+                <div>Inflation: <span id="inflationValueBig" class="font-bold text-emerald-400"></span></div>
+            </div>
+        </div>
+
+        <!-- Matrix -->
+        <div class="relative max-w-[620px] mx-auto mb-12">
+            <div class="quadrant-matrix" id="matrixContainer">
+                <!-- Centered zero lines -->
+                <div class="zero-line" style="top: 50%; width: 100%; height: 1px;"></div>
+                <div class="zero-line" style="left: 50%; height: 100%; width: 1px;"></div>
+
+                <!-- Quadrants -->
+                <div class="quadrant q1 top-0 left-0">
+                    <strong class="text-lg block mb-2 text-rose-300">Inflationary Bust</strong>
+                    <div class="text-xs leading-tight">
+                        <span class="text-emerald-400 font-semibold">Overweight:</span> Cash • Short T-bills • Defensive Energy<br>
+                        <span class="text-rose-400 font-semibold mt-1 block">Avoid / Underweight:</span> Almost all equities & bonds
+                    </div>
+                </div>
+
+                <div class="quadrant q2 top-0 right-0">
+                    <strong class="text-lg block mb-2 text-emerald-300">Inflationary Boom</strong>
+                    <div class="text-xs leading-tight">
+                        <span class="text-emerald-400 font-semibold">Overweight:</span> Commodities • Gold • Energy • Materials • Value/Cyclical stocks • EM equities<br>
+                        <span class="text-rose-400 font-semibold mt-1 block">Avoid / Underweight:</span> Long-duration bonds • High-multiple growth
+                    </div>
+                </div>
+
+                <div class="quadrant q3 bottom-0 left-0">
+                    <strong class="text-lg block mb-2 text-rose-300">Deflationary Bust</strong>
+                    <div class="text-xs leading-tight">
+                        <span class="text-emerald-400 font-semibold">Overweight:</span> Long Treasuries • Quality bonds • Cash<br>
+                        <span class="text-rose-400 font-semibold mt-1 block">Avoid / Underweight:</span> Cyclicals • Commodities • Most equities
+                    </div>
+                </div>
+
+                <div class="quadrant q4 bottom-0 right-0">
+                    <strong class="text-lg block mb-2 text-emerald-300">Deflationary Boom</strong>
+                    <div class="text-xs leading-tight">
+                        <span class="text-emerald-400 font-semibold">Overweight:</span> Growth stocks • Quality/Tech • Long bonds • REITs<br>
+                        <span class="text-rose-400 font-semibold mt-1 block">Avoid / Underweight:</span> Pure cyclicals • Commodities
+                    </div>
+                </div>
+
+                <!-- Axis labels -->
+                <div class="axis-label axis-x">Economic Activity / Growth</div>
+                <div class="axis-label axis-y">Prices / Inflation</div>
+
+                <!-- Current dot -->
+                <div id="currentDot" class="current-dot"></div>
+
+                <!-- Tooltip -->
+                <div id="dotTooltip" class="tooltip absolute bg-slate-800 text-white text-xs p-2 rounded pointer-events-none opacity-0 transition-opacity z-40"></div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    async function fetchGavekalData() {
+        const loading = document.getElementById('loadingState');
+        const errorEl = document.getElementById('errorState');
+        const content = document.getElementById('mainContent');
+        const syncStatus = document.getElementById('syncStatus');
+
+        loading.classList.remove('hidden');
+        errorEl.classList.add('hidden');
+        content.classList.add('hidden');
+        syncStatus.textContent = 'Fetching…';
+
+        try {
+            const res = await fetch('/gavekal');
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+            const data = await res.json();
+            const current = data.current;
+            const history = data.history || [];
+
+            console.log("=== DEBUG INFO ===");
+            console.log("Current point:", current);
+            console.log("History length:", history.length);
+            console.log("First (oldest) point:", history[0]);
+            console.log("Last (newest) point:", history[history.length - 1]);
+
+            loading.classList.add('hidden');
+            content.classList.remove('hidden');
+
+            document.getElementById('lastUpdate').textContent = current.date;
+            document.getElementById('syncStatus').textContent = `Updated ${new Date().toLocaleTimeString()}`;
+
+            document.getElementById('currentQuadrant').textContent = current.quadrant;
+            document.getElementById('currentAction').textContent = current.action;
+
+            document.getElementById('growthValueBig').textContent = current.growthYoY.toFixed(1) + '%';
+            document.getElementById('inflationValueBig').textContent = current.inflationYoY.toFixed(1) + '%';
+
+            // Matrix container
+            const matrix = document.getElementById('matrixContainer');
+
+            // Center = 0% growth & inflation
+            let currentX = 50 + (current.growthYoY / 7) * 50;
+            let currentY = 50 - (current.inflationYoY / 7) * 50;
+
+            currentX = Math.max(0, Math.min(100, currentX));
+            currentY = Math.max(0, Math.min(100, currentY));
+
+            console.log("Current dot position: X=" + currentX.toFixed(1) + "%, Y=" + currentY.toFixed(1) + "%");
+
+            const currentDot = document.getElementById('currentDot');
+            currentDot.style.left = `${currentX}%`;
+            currentDot.style.top  = `${currentY}%`;
+
+            // Tooltip
+            currentDot.addEventListener('mouseenter', () => {
+                const tooltip = document.getElementById('dotTooltip');
+                tooltip.innerHTML = `Growth: ${current.growthYoY.toFixed(1)}%<br>Inflation: ${current.inflationYoY.toFixed(1)}%`;
+                tooltip.style.left = `${currentX + 2}%`;
+                tooltip.style.top  = `${currentY - 10}%`;
+                tooltip.style.opacity = 1;
+            });
+            currentDot.addEventListener('mouseleave', () => {
+                document.getElementById('dotTooltip').style.opacity = 0;
+            });
+
+            // ─── History line + points ───────────────────────────────────────────────
+            const svgNS = "http://www.w3.org/2000/svg";
+            const svg = document.createElementNS(svgNS, "svg");
+            svg.setAttribute("width", "100%");
+            svg.setAttribute("height", "100%");
+            svg.setAttribute("style", "position:absolute;top:0;left:0;pointer-events:none;z-index:10;");
+
+            // History path
+            const path = document.createElementNS(svgNS, "path");
+            let d = "";
+
+            history.forEach((point, idx) => {
+                const x = 50 + (point.growthYoY / 7) * 50;
+                const y = 50 - (point.inflationYoY / 7) * 50;
+
+                console.log(`Point ${idx}: Growth=${point.growthYoY.toFixed(2)}, Inflation=${point.inflationYoY.toFixed(2)} → X=${x.toFixed(1)}%, Y=${y.toFixed(1)}%`);
+
+                if (idx === 0) {
+                    d += `M ${x}% ${y}%`;
+                } else {
+                    d += ` L ${x}% ${y}%`;
+                }
+
+                // Small circle at each historical point (helps debug visibility)
+                const circle = document.createElementNS(svgNS, "circle");
+                circle.setAttribute("cx", `${x}%`);
+                circle.setAttribute("cy", `${y}%`);
+                circle.setAttribute("r", "3");
+                circle.setAttribute("fill", "rgb(16, 185, 129)");
+                circle.setAttribute("opacity", (history.length - idx) / (history.length * 1.2));
+                svg.appendChild(circle);
+            });
+
+            path.setAttribute("d", d);
+            path.setAttribute("stroke", "#10b981");
+            path.setAttribute("stroke-width", "5");
+            path.setAttribute("fill", "none");
+            path.setAttribute("stroke-opacity", "0.95");
+            path.setAttribute("stroke-linecap", "round");
+            path.setAttribute("stroke-linejoin", "round");
+
+            svg.appendChild(path);
+            matrix.appendChild(svg);
+
+            console.log("SVG path created. d length:", d.length);
+
+        } catch (err) {
+            loading.classList.add('hidden');
+            errorEl.classList.remove('hidden');
+            document.getElementById('errorMessage').textContent = err.message || 'Backend connection failed';
+            document.getElementById('syncStatus').textContent = 'Error';
+            console.error("Fetch / render error:", err);
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', fetchGavekalData);
+</script>
+</body>
+</html>

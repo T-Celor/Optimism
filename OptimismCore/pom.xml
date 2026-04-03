@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.optimism</groupId>
+        <artifactId>Optimism</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>OptimismCore</artifactId>
+
+    <properties>
+        <quarkus.package.type>native</quarkus.package.type>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.optimism</groupId>
+            <artifactId>OptimismUser</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.optimism</groupId>
+            <artifactId>OptimismThreeYield</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.optimism</groupId>
+            <artifactId>OptimismScreener</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.optimism</groupId>
+            <artifactId>OptimismQuadrant</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-container-image-jib</artifactId>
+        </dependency>
+        <!--            <dependency>-->
+        <!--                <groupId>com.optimism</groupId>-->
+        <!--                <artifactId>OptimismUser</artifactId>-->
+        <!--            </dependency>-->
+        <!--            <dependency>-->
+        <!--                <groupId>com.optimism</groupId>-->
+        <!--                <artifactId>OptimismUser</artifactId>-->
+        <!--            </dependency>-->
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>${quarkus.platform.group-id}</groupId>
+                <artifactId>quarkus-maven-plugin</artifactId>
+                <version>${quarkus.platform.version}</version>
+                <extensions>true</extensions>
+                <configuration>
+                    <enforceBuildGoal>false</enforceBuildGoal>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>default</id>
+                        <goals>
+                            <goal>build</goal>
+                            <goal>generate-code</goal>
+                            <goal>generate-code-tests</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>${compiler-plugin.version}</version>
+                <configuration>
+                    <parameters>true</parameters>
+                </configuration>
+            </plugin>
+            <plugin>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>${surefire-plugin.version}</version>
+                <configuration>
+                    <argLine>@{argLine}</argLine>
+                    <systemPropertyVariables>
+                        <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
+                        <maven.home>${maven.home}</maven.home>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+            <plugin>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <version>${surefire-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <argLine>@{argLine}</argLine>
+                    <systemPropertyVariables>
+                        <native.image.path>${project.build.directory}/${project.build.finalName}-runner</native.image.path>
+                        <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
+                        <maven.home>${maven.home}</maven.home>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <profile>
+            <id>native</id>
+            <activation>
+                <property>
+                    <name>native</name> <!-- activates on -Pnative -->
+                </property>
+            </activation>
+            <properties>
+                <quarkus.native.enabled>true</quarkus.native.enabled>
+                <quarkus.native.container-build>true</quarkus.native.container-build>
+                <!-- Optional: force remote if local container issues on Windows -->
+                <!-- quarkus.native.remote-container-build>true</quarkus.native.remote-container-build> -->
+                <quarkus.container-image.build>true</quarkus.container-image.build>
+                <quarkus.container-image.builder>jib</quarkus.container-image.builder>
+                <!-- Optional: pin micro base -->
+                <quarkus.jib.base-native-image>quay.io/quarkus/ubi9-quarkus-micro-image:2.0</quarkus.jib.base-native-image>
+            </properties>
+        </profile>
+    </profiles>
+
+</project>

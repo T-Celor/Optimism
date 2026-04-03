@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GURU·TERMINAL — 3-Yield Strategy</title>
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@35.1.0/styles/ag-grid.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@35.1.0/styles/ag-theme-quartz-dark.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/ag-grid-community@35.1.0/dist/ag-grid-community.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <link rel="stylesheet" href="shared/styles.css">
+    <script src="shared/common.js"></script>
+
+    <style>
+        .signal-box {
+            font-size: 2.5rem;
+            font-weight: 900;
+            line-height: 1.1;
+            margin-bottom: 0.5rem;
+        }
+
+        .red    { background: rgba(153,27,27,0.55); color: #fecaca; }
+        .green  { background: rgba(16,185,129,0.25); color: #a7f3d0; border-color: var(--accent); }
+        .blue   { background: rgba(30,64,175,0.55); color: #bfdbfe; }
+
+        .chart-container {
+            position: relative;
+            height: 420px;
+            background: rgba(15,23,42,0.5);
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            padding: 16px;
+        }
+
+        .explanation {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+            max-width: 620px;
+            margin: 0 auto;
+        }
+    </style>
+</head>
+<body>
+
+<div id="nav-container" class="fixed top-4 left-4 z-50"></div>
+
+<div class="container pt-20 pb-12 px-4 md:px-8 max-w-6xl mx-auto">
+
+    <!-- Header -->
+    <div class="terminal-header mb-8">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div class="flex items-center gap-4">
+                <div class="logo w-10 h-10 text-lg">GT</div>
+                <div>
+                    <h1 class="text-2xl font-bold">GURU·TERMINAL</h1>
+                    <p class="text-xs text-emerald-400 uppercase tracking-widest mt-1">3-Yield Strategy</p>
+                </div>
+            </div>
+        </div>
+        <div class="mt-4 text-right text-xs text-slate-400">
+            Last: <span id="lastUpdate">—</span> • <span id="syncStatus">Loading…</span>
+        </div>
+    </div>
+
+    <!-- Loading -->
+    <div id="loadingState" class="text-center py-24">
+        <div class="loading-spinner mb-6"></div>
+        <p class="text-slate-300 text-base">Fetching latest yield data…</p>
+    </div>
+
+    <!-- Error -->
+    <div id="errorState" class="hidden max-w-lg mx-auto">
+        <div class="card p-8">
+            <p class="font-medium mb-3 text-rose-300 text-xl">Failed to load data</p>
+            <p id="errorMessage" class="text-sm mb-6"></p>
+            <button onclick="fetchYieldData()" class="px-8 py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-lg transition">
+                Retry
+            </button>
+        </div>
+    </div>
+
+    <!-- Main content -->
+    <div id="mainContent" class="hidden space-y-10">
+        <!-- Signal -->
+        <div class="card text-center">
+            <h2 class="text-lg font-semibold mb-6 text-center">Current Yield Regime</h2>
+            <div id="signalBox" class="signal-box text-amber-400">Loading...</div>
+            <div id="currentAction" class="text-lg font-medium text-slate-200 mb-6"></div>
+            <p id="explanation" class="text-lg font-medium mb-8"></p>
+            <div class="flex flex-wrap justify-center gap-10 text-sm">
+                <div>Real 20Y: <span id="real20y" class="font-bold text-emerald-300">--</span></div>
+                <div>10Y-2Y: <span id="spread" class="font-bold text-blue-300">--</span></div>
+                <div>Inflation Prem: <span id="inflation" class="font-bold text-rose-300">--</span></div>
+            </div>
+        </div>
+
+        <!-- Chart -->
+        <div class="card">
+            <h2 class="text-lg font-semibold mb-6 text-center">Historical Yield Lines (last 24 months)</h2>
+            <div class="chart-container">
+                <canvas id="yieldChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Explanation -->
+        <div class="explanation">
+            <p class="mb-4">
+                This monitor compares three key FRED yield measures:
+            </p>
+            <ul class="list-disc list-inside space-y-2 mb-4">
+                <li><strong>Red</strong>: Inflation premium = T10YIE - T10Y2Y (inflation premium net of curve shape)</li>
+                <li><strong>Green</strong>: 20-Year Real Treasury Yield (DFII20) — high real yields</li>
+                <li><strong>Blue</strong>: 10Y - 2Y Treasury Spread (T10Y2Y) — steep curve</li>
+            </ul>
+            <p><strong>Rule</strong>: Buy the asset class of the currently highest line.</p>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    let chartInstance = null;
+
+    // Cache all DOM elements once (outside the function if possible)
+    const els = {
+        loading: document.getElementById('loadingState'),
+        error: document.getElementById('errorState'),
+        content: document.getElementById('mainContent'),
+        syncStatus: document.getElementById('syncStatus'),
+        lastUpdate: document.getElementById('lastUpdate'),
+        signalBox: document.getElementById('signalBox'),
+        explanation: document.getElementById('explanation'),
+        real20y: document.getElementById('real20y'),
+        spread: document.getElementById('spread'),
+        inflation: document.getElementById('inflation'),
+        errorMessage: document.getElementById('errorMessage')
+    };
+
+    async function fetchYieldData() {
+        // Quick state reset
+        els.loading.classList.remove('hidden');
+        els.error.classList.add('hidden');
+        els.content.classList.add('hidden');
+        els.syncStatus.textContent = 'Fetching…';
+
+        try {
+            const res = await fetch('/yield-strategy');
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+            const data = await res.json();
+
+            // ── Prepare / synthesize data early ───────────────────────────────────
+            let chartData = data.history || [];
+
+            // Option A: Hard limit (recommended when chart starts lagging)
+            // chartData = chartData.slice(-120);           // e.g. last ~4 months daily
+
+            // Option B: Downsample to ~100–150 points max (smooth + fast)
+            if (chartData.length > 150) {
+                const step = Math.ceil(chartData.length / 120);
+                chartData = chartData.filter((_, i) => i % step === 0 || i === chartData.length - 1);
+            }
+
+            // Get latest values once
+            const latest = chartData.length > 0 ? chartData[chartData.length - 1] : null;
+
+            // ── Batch DOM updates ─────────────────────────────────────────────────
+            els.lastUpdate.textContent      = data.date || '—';
+            els.syncStatus.textContent      = `Updated ${new Date().toLocaleTimeString()}`;
+            els.signalBox.textContent       = data.action || '—';
+            els.explanation.textContent     = data.explanation || '';
+
+            if (latest?.values) {
+                els.real20y.textContent   = latest.values.DFII20   != null ? latest.values.DFII20.toFixed(2)   + '%' : '—';
+                els.spread.textContent    = latest.values.T10Y2Y   != null ? latest.values.T10Y2Y.toFixed(2)   + '%' : '—';
+                els.inflation.textContent = latest.values['T10YIE-T10Y2Y'] != null
+                    ? latest.values['T10YIE-T10Y2Y'].toFixed(2) + '%'
+                    : '—';
+            } else {
+                els.real20y.textContent = els.spread.textContent = els.inflation.textContent = '—';
+            }
+
+            // Hide loading → show content in one go
+            els.loading.classList.add('hidden');
+            els.content.classList.remove('hidden');
+
+            // Render chart with reduced data
+            renderYieldChart(chartData);
+
+        } catch (err) {
+            els.loading.classList.add('hidden');
+            els.error.classList.remove('hidden');
+            els.errorMessage.textContent = err.message || 'Backend connection failed';
+            els.syncStatus.textContent = 'Error';
+            console.error(err);
+        }
+    }
+
+    function renderYieldChart(history) {
+        const ctx = document.getElementById('yieldChart').getContext('2d');
+
+        if (chartInstance) chartInstance.destroy();
+
+        const labels = history.map(p => p.date);
+
+        const datasets = [
+            {
+                label: 'Inflation Premium',
+                data: history.map(p => p.values['T10YIE-T10Y2Y']),
+                borderColor: '#ef4444',
+                backgroundColor: 'rgba(239,68,68,0.08)',
+                tension: 0.3,
+                borderWidth: 3,
+                pointRadius: 0,
+                pointHoverRadius: 6
+            },
+            {
+                label: '20Y Real Yield (TIPS)',
+                data: history.map(p => p.values['DFII20']),
+                borderColor: '#10b981',
+                backgroundColor: 'rgba(16,185,129,0.08)',
+                tension: 0.3,
+                borderWidth: 3,
+                pointRadius: 0,
+                pointHoverRadius: 6
+            },
+            {
+                label: '10Y-2Y Spread (Yield curve)',
+                data: history.map(p => p.values['T10Y2Y']),
+                borderColor: '#3b82f6',
+                backgroundColor: 'rgba(59,130,246,0.08)',
+                tension: 0.3,
+                borderWidth: 3,
+                pointRadius: 0,
+                pointHoverRadius: 6
+            }
+        ];
+
+        chartInstance = new Chart(ctx, {
+            type: 'line',
+            data: { labels, datasets },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: { color: '#94a3b8', font: { size: 13 } }
+                    },
+                    tooltip: {
+                        mode: 'index',
+                        intersect: false,
+                        backgroundColor: 'rgba(30,41,59,0.9)',
+                        titleColor: '#e2e8f0',
+                        bodyColor: '#e2e8f0',
+                        borderColor: 'rgba(45,45,74,0.8)',
+                        borderWidth: 1
+                    }
+                },
+                scales: {
+                    x: {
+                        ticks: { color: '#94a3b8', maxTicksLimit: 12, font: { size: 11 } },
+                        grid: { color: 'rgba(255,255,255,0.05)' }
+                    },
+                    y: {
+                        ticks: { color: '#94a3b8', font: { size: 11 } },
+                        grid: { color: 'rgba(255,255,255,0.05)' }
+                    }
+                }
+            }
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', fetchYieldData);
+</script>
+</body>
+</html>

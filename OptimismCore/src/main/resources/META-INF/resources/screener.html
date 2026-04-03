@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>GURU·TERMINAL — Institutional Screener</title>
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@35.1.0/styles/ag-grid.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@35.1.0/styles/ag-theme-quartz-dark.min.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/ag-grid-community@35.1.0/dist/ag-grid-community.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <link rel="stylesheet" href="shared/styles.css">  <!-- common styles -->
+    <script src="shared/common.js"></script>
+
+</head>
+<body class="bg-[#0a0f1c]">
+
+<div id="nav-container"></div>
+
+<div class="container">
+
+    <!-- HEADER -->
+    <div class="terminal-header" style="flex-direction: column; gap: 16px; align-items: stretch;">
+        <!-- Top Row: Logo + Title + User + Theme + Logout -->
+        <div class="flex items-center justify-between">
+            <div class="flex items-center gap-5">
+                <div class="logo">GT</div>
+                <div>
+                    <div class="text-3xl font-bold tracking-[-1px]">GURU·TERMINAL</div>
+                    <div class="text-xs text-emerald-400 tracking-[3px] uppercase">INSTITUTIONAL SCREENER • LIVE CACHE</div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-4">
+                <input id="search"
+                       class="bg-[#1f2937] border border-[#374151] rounded-xl px-5 py-2.5 w-96 text-sm outline-none focus:border-emerald-500 transition-colors"
+                       placeholder="🔍 Search symbol or company..."
+                       oninput="applyFilter()">
+            </div>
+        </div>
+
+        <!-- Bottom Row: Search + Filters + Actions + Refresh + Status -->
+        <div class="flex items-center gap-3">
+            <button id="portfolioBtn" onclick="togglePortfolioFilter()"
+                    class="px-6 py-2.5 bg-[#1f2937] hover:bg-blue-500 hover:text-black rounded-xl flex items-center gap-2 font-semibold text-xs transition-all">
+                💼 Portfolio
+            </button>
+
+            <button id="watchlistBtn" onclick="toggleWatchlistFilter()"
+                    class="px-6 py-2.5 bg-[#1f2937] hover:bg-yellow-500 hover:text-black rounded-xl flex items-center gap-2 font-semibold text-xs transition-all">
+                👁️ Watchlist
+            </button>
+
+            <button id="valueBtn" onclick="toggleValueFilter()"
+                    class="px-6 py-2.5 bg-[#1f2937] hover:bg-blue-500 hover:text-black rounded-xl flex items-center gap-2 font-semibold text-xs transition-all">
+                💰 Value
+            </button>
+
+            <button id="momentumBtn" onclick="toggleMomentumFilter()"
+                    class="px-6 py-2.5 bg-[#1f2937] hover:bg-purple-500 hover:text-black rounded-xl flex items-center gap-2 font-semibold text-xs transition-all">
+                📈 Momentum
+            </button>
+
+            <button id="qualityBtn" onclick="toggleQualityFilter()"
+                    class="px-6 py-2.5 bg-[#1f2937] hover:bg-green-500 hover:text-black rounded-xl flex items-center gap-2 font-semibold text-xs transition-all">
+                ⭐ Quality
+            </button>
+
+            <div class="dropdown">
+                <button onclick="toggleDropdown('actionsDropdown')"
+                        class="px-6 py-2.5 bg-[#1f2937] hover:bg-slate-500 hover:text-black rounded-xl flex items-center gap-2 font-semibold text-xs transition-all">
+                    ⚡ ACTIONS
+                </button>
+                <div id="actionsDropdown" class="dropdown-content">
+                    <button onclick="exportToCSV(); closeDropdowns();">📊 Export to CSV</button>
+                    <button onclick="saveCacheToDatabase(); closeDropdowns();">💾 Save to Database</button>
+                </div>
+            </div>
+
+            <div class="flex-1"></div>
+
+            <button onclick="syncWithCache()"
+                    class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-black rounded-xl flex items-center gap-2 font-bold text-xs transition-all">
+                🔄 REFRESH
+            </button>
+
+            <span id="syncInfo" class="text-xs text-slate-400 font-medium px-4 py-2 bg-slate-800/50 rounded-xl">Ready</span>
+        </div>
+    </div>
+
+    <!-- MAIN METRICS -->
+    <div id="metrics" class="metrics"></div>
+
+    <!-- SECTOR -->
+    <div id="sectorPanel" class="sector-panel"></div>
+
+    <!-- ERROR SECTION -->
+    <div id="errorSection" class="error-section hidden">
+        <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-3 text-red-400 font-semibold text-sm">
+                ⚠️ <span id="errorCount">0</span> FAILED TO LOAD
+            </div>
+            <button onclick="retryAllFailed()"
+                    class="bg-red-600 hover:bg-red-500 text-white text-xs px-7 py-2 rounded-xl font-bold">RETRY ALL</button>
+        </div>
+        <div id="errorList" class="space-y-3 text-xs"></div>
+    </div>
+
+    <!-- GRID -->
+    <div class="grid-wrapper">
+        <div id="myGrid"></div>
+    </div>
+
+    <!-- ADD TO LIST MODAL -->
+    <div id="addToListModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50" onclick="closeAddToListModal(event)">
+        <div class="bg-[#1f2937] rounded-xl p-6 max-w-md w-full mx-4" onclick="event.stopPropagation()">
+            <h3 class="text-lg font-bold mb-4">Add <span id="modalSymbol" class="text-emerald-400"></span> to:</h3>
+            <div class="space-y-3">
+                <button onclick="addToPortfolio()" class="w-full px-6 py-3 bg-blue-600 hover:bg-blue-500 rounded-xl font-semibold transition-all">
+                    💼 Add to Portfolio
+                </button>
+                <button onclick="addToWatchlist()" class="w-full px-6 py-3 bg-yellow-600 hover:bg-yellow-500 rounded-xl font-semibold transition-all">
+                    👁️ Add to Watchlist
+                </button>
+                <button onclick="closeAddToListModal()" class="w-full px-6 py-3 bg-slate-600 hover:bg-slate-500 rounded-xl font-semibold transition-all">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // ====================== STATE ======================
+    let gridApi = null;
+    let allData = [];
+    let failedStocks = [];
+    let portfolio = [];
+    let watchlist = [];
+    let showOnlyPortfolio = false;
+    let showOnlyWatchlist = false;
+    let showOnlyValue = false;
+    let showOnlyMomentum = false;
+    let showOnlyQuality = false;
+    let selectedSector = null;
+    let currentUserId = localStorage.getItem('guruUserId');
+    let currentUsername = localStorage.getItem('guruUsername');
+    let pendingSymbol = null;
+
+    // ====================== RENDERERS ======================
+    function addButtonRenderer(params) {
+        const sym = params.data.symbol;
+        const inPortfolio = portfolio.includes(sym);
+        const inWatchlist = watchlist.includes(sym);
+
+        let icons = '';
+        if (inPortfolio) icons += '💼';
+        if (inWatchlist) icons += '👁️';
+
+        if (icons) {
+            return `<div class="flex items-center gap-1">
+                <button onclick="openAddToListModal('${sym}');event.stopPropagation()" class="text-xs px-2 py-1 bg-emerald-600 hover:bg-emerald-500 rounded font-bold">+</button>
+                <span class="text-sm">${icons}</span>
+            </div>`;
+        }
+
+        return `<button onclick="openAddToListModal('${sym}');event.stopPropagation()" class="text-xs px-2 py-1 bg-emerald-600 hover:bg-emerald-500 rounded font-bold">+ Add</button>`;
+    }
+
+    function symbolRenderer(params) {
+        const stock = params.data;
+        const badges = [];
+
+        // Display tags from backend
+        if (stock.tags && Array.isArray(stock.tags)) {
+            stock.tags.forEach(tag => {
+                if (tag === 'HIGH_QUALITY') {
+                    badges.push('<span style="background:#22c55e;color:#000;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:700;margin-left:6px;">⭐ QUALITY</span>');
+                } else if (tag === 'MEDIUM_QUALITY') {
+                    badges.push('<span style="background:#84cc16;color:#000;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:700;margin-left:6px;">⭐ QUAL</span>');
+                } else if (tag === 'STRONG_MOMENTUM') {
+                    badges.push('<span style="background:#a855f7;color:#000;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:700;margin-left:6px;">📈 MOM</span>');
+                } else if (tag === 'MEDIUM_MOMENTUM') {
+                    badges.push('<span style="background:#c084fc;color:#000;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:700;margin-left:6px;">📈</span>');
+                } else if (tag === 'ATTRACTIVE_VALUE') {
+                    badges.push('<span style="background:#3b82f6;color:#000;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:700;margin-left:6px;">💰 VALUE</span>');
+                } else if (tag === 'FAIR_VALUE') {
+                    badges.push('<span style="background:#60a5fa;color:#000;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:700;margin-left:6px;">💰</span>');
+                }
+            });
+        }
+
+        return `<span style="font-weight:700;color:#67e8f9">${params.value}</span>${badges.join('')}`;
+    }
+
+    // ====================== COLUMNS ======================
+    const columnDefs = [
+        {field:"symbol", headerName:"SYMBOL", pinned:"left", width:280, cellRenderer:symbolRenderer, cellStyle:{background:"transparent"}},
+        {field:"stockName", headerName:"COMPANY", flex:1.9, cellStyle:{background:"transparent"}},
+        {field:"sector", headerName:"SECTOR", width:135, cellStyle:{background:"transparent"}},
+        {field:"subSector", headerName:"SUB-SECTOR", width:165, cellStyle:{background:"transparent"}},
+        {field:"price", headerName:"PRICE", width:108, valueFormatter:p=>p.value?"$"+parseFloat(p.value).toFixed(2):"—", cellStyle:{background:"transparent", color:"#e2e8f0"}},
+        {field:"peTtm", headerName:"P/E", width:78, valueFormatter:p=>p.value?parseFloat(p.value).toFixed(1):"—", cellStyle:{background:"transparent"}},
+        {field:"gfValue", headerName:"GF VALUE", width:118, valueFormatter:p=>p.value?"$"+parseFloat(p.value).toFixed(2):"—", cellStyle:{background:"transparent"}},
+        {field:"valuation", headerName:"VAL %", width:92, valueFormatter:p=>p.value?parseFloat(p.value).toFixed(1)+"%":"—", cellStyle:p=>{
+                const style = {background:"transparent"};
+                if (p.value < 0) style.color = "#22c55e";
+                else style.color = "#ef4444";
+                return style;
+            }},
+        {field:"gfScore", headerName:"GF SC", width:78, cellStyle:{background:"transparent"}},
+        {field:"moatScore", headerName:"MOAT", width:78, valueFormatter:p=>p.value?p.value:"—", cellStyle:{background:"transparent"}},
+        {field:"evaYield", headerName:"EVA", width:78, valueFormatter:p=>p.value?(parseFloat(p.value)*100).toFixed(1)+"%":"—", cellStyle:{background:"transparent"}},
+        {field:"action", headerName:"ACTION", width:120, cellRenderer:addButtonRenderer, sortable:false, cellStyle:{background:"transparent"}}
+    ];
+
+    // ====================== USER MANAGEMENT ======================
+    async function loadUserPortfolio() {
+        if (!currentUserId) return;
+        try {
+            const response = await fetch(`/api/portfolio/user/${currentUserId}`);
+            if (response.ok) {
+                portfolio = await response.json();
+            }
+        } catch (e) {
+            console.error('Failed to load portfolio', e);
+        }
+    }
+
+    async function loadUserWatchlist() {
+        if (!currentUserId) return;
+        try {
+            const response = await fetch(`/api/watchlist/user/${currentUserId}`);
+            if (response.ok) {
+                watchlist = await response.json();
+            }
+        } catch (e) {
+            console.error('Failed to load watchlist', e);
+        }
+    }
+
+    function openAddToListModal(symbol) {
+        if (!currentUserId) {
+            alert('Please login to add stocks to portfolio or watchlist');
+            return;
+        }
+        pendingSymbol = symbol;
+        document.getElementById('modalSymbol').textContent = symbol;
+        document.getElementById('addToListModal').classList.remove('hidden');
+        document.getElementById('addToListModal').classList.add('flex');
+    }
+
+    function closeAddToListModal(event) {
+        if (event && event.target.id !== 'addToListModal') return;
+        document.getElementById('addToListModal').classList.add('hidden');
+        document.getElementById('addToListModal').classList.remove('flex');
+        pendingSymbol = null;
+    }
+
+    async function addToPortfolio() {
+        if (!pendingSymbol || !currentUserId) return;
+
+        try {
+            if (portfolio.includes(pendingSymbol)) {
+                // Remove from portfolio
+                const response = await fetch(`/api/portfolio/user/${currentUserId}/${pendingSymbol}`, {
+                    method: 'DELETE'
+                });
+                if (response.ok) {
+                    portfolio = portfolio.filter(s => s !== pendingSymbol);
+                }
+            } else {
+                // Add to portfolio
+                const response = await fetch(`/api/portfolio/user/${currentUserId}`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({symbol: pendingSymbol})
+                });
+                if (response.ok) {
+                    portfolio.push(pendingSymbol);
+                }
+            }
+            closeAddToListModal();
+            refreshGrid();
+        } catch (e) {
+            console.error('Failed to update portfolio', e);
+        }
+    }
+
+    async function addToWatchlist() {
+        if (!pendingSymbol || !currentUserId) return;
+
+        try {
+            if (watchlist.includes(pendingSymbol)) {
+                // Remove from watchlist
+                const response = await fetch(`/api/watchlist/user/${currentUserId}/${pendingSymbol}`, {
+                    method: 'DELETE'
+                });
+                if (response.ok) {
+                    watchlist = watchlist.filter(s => s !== pendingSymbol);
+                }
+            } else {
+                // Add to watchlist
+                const response = await fetch(`/api/watchlist/user/${currentUserId}`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({symbol: pendingSymbol})
+                });
+                if (response.ok) {
+                    watchlist.push(pendingSymbol);
+                }
+            }
+            closeAddToListModal();
+            refreshGrid();
+        } catch (e) {
+            console.error('Failed to update watchlist', e);
+        }
+    }
+
+    function logout() {
+        localStorage.removeItem('guruUserId');
+        localStorage.removeItem('guruUsername');
+        window.location.href = '/login.html';
+    }
+
+    function togglePortfolioFilter() {
+        showOnlyPortfolio = !showOnlyPortfolio;
+        const btn = document.getElementById("portfolioBtn");
+        if (showOnlyPortfolio) {
+            btn.className = "px-6 py-2.5 bg-blue-500 text-black rounded-xl flex items-center gap-2 font-semibold text-xs transition-all";
+        } else {
+            btn.className = "px-6 py-2.5 bg-[#1f2937] hover:bg-blue-500 hover:text-black rounded-xl flex items-center gap-2 font-semibold text-xs transition-all";
+        }
+        refreshGrid();
+        updateMetricsFromFiltered();
+    }
+
+    function toggleWatchlistFilter() {
+        showOnlyWatchlist = !showOnlyWatchlist;
+        const btn = document.getElementById("watchlistBtn");
+        if (showOnlyWatchlist) {
+            btn.className = "px-6 py-2.5 bg-yellow-500 text-black rounded-xl flex items-center gap-2 font-semibold text-xs transition-all";
+        } else {
+            btn.className = "px-6 py-2.5 bg-[#1f2937] hover:bg-yellow-500 hover:text-black rounded-xl flex items-center gap-2 font-semibold text-xs transition-all";
+        }
+        refreshGrid();
+        updateMetricsFromFiltered();
+    }
+
+    function toggleValueFilter() {
+        showOnlyValue = !showOnlyValue;
+        const btn = document.getElementById("valueBtn");
+        if (showOnlyValue) {
+            btn.className = "px-6 py-2.5 bg-blue-500 text-black rounded-xl flex items-center gap-2 font-semibold text-xs transition-all";
+        } else {
+            btn.className = "px-6 py-2.5 bg-[#1f2937] hover:bg-blue-500 hover:text-black rounded-xl flex items-center gap-2 font-semibold text-xs transition-all";
+        }
+        refreshGrid();
+        updateMetricsFromFiltered();
+    }
+
+    function toggleMomentumFilter() {
+        showOnlyMomentum = !showOnlyMomentum;
+        const btn = document.getElementById("momentumBtn");
+        if (showOnlyMomentum) {
+            btn.className = "px-6 py-2.5 bg-purple-500 text-black rounded-xl flex items-center gap-2 font-semibold text-xs transition-all";
+        } else {
+            btn.className = "px-6 py-2.5 bg-[#1f2937] hover:bg-purple-500 hover:text-black rounded-xl flex items-center gap-2 font-semibold text-xs transition-all";
+        }
+        refreshGrid();
+        updateMetricsFromFiltered();
+    }
+
+    function toggleQualityFilter() {
+        showOnlyQuality = !showOnlyQuality;
+        const btn = document.getElementById("qualityBtn");
+        if (showOnlyQuality) {
+            btn.className = "px-6 py-2.5 bg-green-500 text-black rounded-xl flex items-center gap-2 font-semibold text-xs transition-all";
+        } else {
+            btn.className = "px-6 py-2.5 bg-[#1f2937] hover:bg-green-500 hover:text-black rounded-xl flex items-center gap-2 font-semibold text-xs transition-all";
+        }
+        refreshGrid();
+        updateMetricsFromFiltered();
+    }
+
+    // ====================== CORE ======================
+    async function syncWithCache() {
+        document.getElementById("syncInfo").innerHTML = "⏳ LOADING CACHE...";
+
+        try {
+            const res = await fetch('/api/stocks/cached');
+            const data = await res.json();
+
+            allData = data || [];
+            const successful = allData.filter(s => !s.status || s.status === "OK");
+            failedStocks = allData.filter(s => s.status && s.status.includes("Error"));
+
+            buildMetrics(successful);
+            buildSectorPanel(successful);
+            buildErrorSection(failedStocks);
+
+            if (!gridApi) {
+                gridApi = agGrid.createGrid(document.getElementById("myGrid"), {
+                    rowData: successful,
+                    columnDefs: columnDefs,
+                    rowHeight: 48,
+                    headerHeight: 48,
+                    defaultColDef: {sortable:true, resizable:true, filter:true},
+                    animateRows: true,
+                    pagination: true,
+                    paginationPageSize: 25,
+                    paginationPageSizeSelector: [15,25,50],
+                    paginationAutoPageSize: false,
+                    suppressPaginationPanel: false
+                });
+            } else {
+                gridApi.setGridOption("rowData", successful);
+            }
+
+            document.getElementById("syncInfo").innerHTML = `✅ ${successful.length} LOADED • ${new Date().toLocaleTimeString()}`;
+        } catch (e) {
+            document.getElementById("syncInfo").innerHTML = "❌ CACHE ERROR";
+        }
+    }
+
+    async function retryAllFailed() {
+        document.getElementById("syncInfo").innerHTML = "🔄 RETRYING ALL...";
+        for (let s of failedStocks) {
+            try { await fetch(`/api/stocks/retry/${s.symbol}`, {method:"POST"}); } catch(e){}
+        }
+        syncWithCache();
+    }
+
+    function buildMetrics(data) {
+        let avgScore = 0, avgEva = 0, avgPE = 0, avgMoat = 0, avgQuality = 0, avgMomentum = 0, avgValue = 0, und = 0, peCount = 0, moatCount = 0, qualityCount = 0, momentumCount = 0, valueCount = 0;
+        data.forEach(s => {
+            avgScore += Number(s.gfScore||0);
+            avgEva += Number(s.evaYield||0);
+            if (s.peTtm && parseFloat(s.peTtm) > 0) {
+                avgPE += parseFloat(s.peTtm);
+                peCount++;
+            }
+            if (s.moatScore && parseFloat(s.moatScore) > 0) {
+                avgMoat += parseFloat(s.moatScore);
+                moatCount++;
+            }
+            if (s.qualityScore && parseFloat(s.qualityScore) > 0) {
+                avgQuality += parseFloat(s.qualityScore);
+                qualityCount++;
+            }
+            if (s.momentumScore && parseFloat(s.momentumScore) > 0) {
+                avgMomentum += parseFloat(s.momentumScore);
+                momentumCount++;
+            }
+            if (s.valueScore && parseFloat(s.valueScore) > 0) {
+                avgValue += parseFloat(s.valueScore);
+                valueCount++;
+            }
+            if (s.price && s.gfValue && parseFloat(s.price) < parseFloat(s.gfValue)) und++;
+        });
+        const n = data.length || 1;
+        document.getElementById("metrics").innerHTML = `
+        <div class="metric"><div class="text-xs text-slate-400">MATCHES</div><div class="text-3xl font-bold text-emerald-400">${data.length}</div></div>
+        <div class="metric"><div class="text-xs text-slate-400">AVG GF SCORE</div><div class="text-3xl font-bold">${(avgScore/n).toFixed(1)}</div></div>
+        <div class="metric"><div class="text-xs text-slate-400">AVG MOAT</div><div class="text-3xl font-bold">${moatCount > 0 ? (avgMoat/moatCount).toFixed(1) : '—'}</div></div>
+        <div class="metric"><div class="text-xs text-slate-400">AVG QUALITY</div><div class="text-3xl font-bold">${qualityCount > 0 ? (avgQuality/qualityCount).toFixed(1) : '—'}</div></div>
+        <div class="metric"><div class="text-xs text-slate-400">AVG MOMENTUM</div><div class="text-3xl font-bold">${momentumCount > 0 ? (avgMomentum/momentumCount).toFixed(1) : '—'}</div></div>
+        <div class="metric"><div class="text-xs text-slate-400">AVG VALUE</div><div class="text-3xl font-bold">${valueCount > 0 ? (avgValue/valueCount).toFixed(1) : '—'}</div></div>
+        <div class="metric"><div class="text-xs text-slate-400">AVG P/E</div><div class="text-3xl font-bold">${peCount > 0 ? (avgPE/peCount).toFixed(1) : '—'}</div></div>
+        <div class="metric"><div class="text-xs text-slate-400">AVG EVA YIELD</div><div class="text-3xl font-bold">${((avgEva/n)*100).toFixed(1)}%</div></div>
+        <div class="metric"><div class="text-xs text-slate-400">UNDERVALUED</div><div class="text-3xl font-bold">${und}</div></div>
+    `;
+    }
+
+    function updateMetricsFromFiltered() {
+        if (!gridApi) return;
+        let filtered = allData.filter(s => !s.status || s.status === "OK");
+
+        // Apply filters
+        if (showOnlyPortfolio) filtered = filtered.filter(s => portfolio.includes(s.symbol));
+        if (showOnlyWatchlist) filtered = filtered.filter(s => watchlist.includes(s.symbol));
+        if (selectedSector) filtered = filtered.filter(s => s.sector === selectedSector);
+
+        // Value Factor: valueScore >= 8
+        if (showOnlyValue) {
+            filtered = filtered.filter(s => {
+                const valueScore = parseFloat(s.valueScore);
+                return valueScore >= 8;
+            });
+        }
+
+        // Momentum Factor: momentumScore >= 8
+        if (showOnlyMomentum) {
+            filtered = filtered.filter(s => {
+                const momentumScore = parseFloat(s.momentumScore);
+                return momentumScore >= 8;
+            });
+        }
+
+        // Quality Factor: qualityScore >= 8
+        if (showOnlyQuality) {
+            filtered = filtered.filter(s => {
+                const qualityScore = parseFloat(s.qualityScore);
+                return qualityScore >= 8;
+            });
+        }
+
+        const term = document.getElementById("search").value.toUpperCase();
+        if (term) filtered = filtered.filter(s =>
+            s.symbol.toUpperCase().includes(term) ||
+            (s.stockName||"").toUpperCase().includes(term)
+        );
+
+        buildMetrics(filtered);
+        buildSectorPanel(allData.filter(s => !s.status || s.status === "OK"));
+    }
+
+    function buildSectorPanel(data) {
+        const sec = {};
+        data.forEach(s => sec[s.sector||"Other"] = (sec[s.sector||"Other"]||0)+1);
+
+        let html = `<div class="sector-header">SECTOR EXPOSURE</div>`;
+
+        // Sort by count descending
+        const sorted = Object.entries(sec).sort((a, b) => b[1] - a[1]);
+
+        sorted.forEach(([sector, count]) => {
+            const activeClass = selectedSector === sector ? 'active' : '';
+            html += `
+                <div class="sector-item ${activeClass}" onclick="toggleSectorFilter('${sector}')">
+                    <span class="sector-name">${sector}</span>
+                    <span class="sector-count">${count}</span>
+                </div>
+            `;
+        });
+
+        document.getElementById("sectorPanel").innerHTML = html;
+    }
+
+    function toggleSectorFilter(sector) {
+        if (selectedSector === sector) {
+            selectedSector = null;
+        } else {
+            selectedSector = sector;
+        }
+        refreshGrid();
+        updateMetricsFromFiltered();
+    }
+
+    function buildErrorSection(errors) {
+        const el = document.getElementById("errorSection");
+        if (!errors.length) { el.classList.add("hidden"); return; }
+        el.classList.remove("hidden");
+        document.getElementById("errorCount").textContent = errors.length;
+
+        let h = "";
+        errors.forEach(e => {
+            h += `<div class="flex justify-between items-center bg-black/40 p-4 rounded-2xl">
+                <span class="font-mono">${e.symbol}</span>
+                <span class="text-slate-400 truncate flex-1 mx-4">${e.status}</span>
+                <button onclick="retryStock('${e.symbol}')" class="text-xs bg-red-600 hover:bg-red-500 px-5 py-2 rounded-xl">RETRY</button>
+              </div>`;
+        });
+        document.getElementById("errorList").innerHTML = h;
+    }
+
+    async function retryStock(sym) {
+        try { await fetch(`/api/stocks/retry/${sym}`, {method:"POST"}); } catch(e){}
+        syncWithCache();
+    }
+
+    function refreshGrid() {
+        if (!gridApi) return;
+        let filtered = allData.filter(s => !s.status || s.status === "OK");
+
+        // Apply filters
+        if (showOnlyPortfolio) filtered = filtered.filter(s => portfolio.includes(s.symbol));
+        if (showOnlyWatchlist) filtered = filtered.filter(s => watchlist.includes(s.symbol));
+        if (selectedSector) filtered = filtered.filter(s => s.sector === selectedSector);
+
+        // Value Factor: valueScore >= 8
+        if (showOnlyValue) {
+            filtered = filtered.filter(s => {
+                const valueScore = parseFloat(s.valueScore);
+                return valueScore >= 8;
+            });
+        }
+
+        // Momentum Factor: momentumScore >= 8
+        if (showOnlyMomentum) {
+            filtered = filtered.filter(s => {
+                const momentumScore = parseFloat(s.momentumScore);
+                return momentumScore >= 8;
+            });
+        }
+
+        // Quality Factor: qualityScore >= 8
+        if (showOnlyQuality) {
+            filtered = filtered.filter(s => {
+                const qualityScore = parseFloat(s.qualityScore);
+                return qualityScore >= 8;
+            });
+        }
+
+        const term = document.getElementById("search").value.toUpperCase();
+        if (term) filtered = filtered.filter(s =>
+            s.symbol.toUpperCase().includes(term) ||
+            (s.stockName||"").toUpperCase().includes(term)
+        );
+
+        gridApi.setGridOption("rowData", filtered);
+    }
+
+    function applyFilter() {
+        refreshGrid();
+        updateMetricsFromFiltered();
+    }
+
+
+    // ====================== DATABASE OPERATIONS ======================
+    async function saveCacheToDatabase() {
+        document.getElementById("syncInfo").innerHTML = "💾 SAVING TO DB...";
+        try {
+            const response = await fetch('/api/stocks/save-to-db', {method: 'POST'});
+            const message = await response.text();
+            document.getElementById("syncInfo").innerHTML = `✅ ${message}`;
+            setTimeout(() => {
+                document.getElementById("syncInfo").innerHTML = "Ready";
+            }, 5000);
+        } catch (e) {
+            document.getElementById("syncInfo").innerHTML = "❌ DB SAVE FAILED";
+        }
+    }
+
+    // ====================== EXPORT TO CSV ======================
+    function exportToCSV() {
+        if (!gridApi) return;
+
+        // Get filtered data
+        let filtered = allData.filter(s => !s.status || s.status === "OK");
+
+        // Apply filters
+        if (showOnlyPortfolio) filtered = filtered.filter(s => portfolio.includes(s.symbol));
+        if (showOnlyWatchlist) filtered = filtered.filter(s => watchlist.includes(s.symbol));
+        if (selectedSector) filtered = filtered.filter(s => s.sector === selectedSector);
+
+        // Value Factor: valueScore >= 8
+        if (showOnlyValue) {
+            filtered = filtered.filter(s => {
+                const valueScore = parseFloat(s.valueScore);
+                return valueScore >= 8;
+            });
+        }
+
+        // Momentum Factor: momentumScore >= 8
+        if (showOnlyMomentum) {
+            filtered = filtered.filter(s => {
+                const momentumScore = parseFloat(s.momentumScore);
+                return momentumScore >= 8;
+            });
+        }
+
+        // Quality Factor: qualityScore >= 8
+        if (showOnlyQuality) {
+            filtered = filtered.filter(s => {
+                const qualityScore = parseFloat(s.qualityScore);
+                return qualityScore >= 8;
+            });
+        }
+
+        const term = document.getElementById("search").value.toUpperCase();
+        if (term) filtered = filtered.filter(s =>
+            s.symbol.toUpperCase().includes(term) ||
+            (s.stockName||"").toUpperCase().includes(term)
+        );
+
+        // Build CSV
+        const headers = ['Symbol', 'Company', 'Sector', 'Sub-Sector', 'Price', 'P/E', 'GF Value', 'Valuation %', 'GF Score', 'Moat Score', 'Quality Score', 'Momentum Score', 'Value Score', 'EVA Yield'];
+        let csv = headers.join(',') + '\n';
+
+        filtered.forEach(stock => {
+            const row = [
+                stock.symbol,
+                `"${stock.stockName || ''}"`,
+                stock.sector || '',
+                stock.subSector || '',
+                stock.price || '',
+                stock.peTtm || '',
+                stock.gfValue || '',
+                stock.valuation || '',
+                stock.gfScore || '',
+                stock.moatScore || '',
+                stock.qualityScore || '',
+                stock.momentumScore || '',
+                stock.valueScore || '',
+                stock.evaYield || ''
+            ];
+            csv += row.join(',') + '\n';
+        });
+
+        // Download
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `guru-terminal-export-${new Date().toISOString().split('T')[0]}.csv`;
+        a.click();
+        window.URL.revokeObjectURL(url);
+
+        document.getElementById("syncInfo").innerHTML = `✅ EXPORTED ${filtered.length} STOCKS`;
+        setTimeout(() => {
+            document.getElementById("syncInfo").innerHTML = "Ready";
+        }, 3000);
+    }
+
+    // ====================== DROPDOWN MENUS ======================
+    function toggleDropdown(dropdownId) {
+        closeDropdowns();
+        const dropdown = document.getElementById(dropdownId).parentElement;
+        dropdown.classList.toggle('show');
+    }
+
+    function closeDropdowns() {
+        document.querySelectorAll('.dropdown').forEach(d => d.classList.remove('show'));
+    }
+
+
+    // Close dropdowns when clicking outside
+    window.onclick = function(event) {
+        if (!event.target.matches('.dropdown button')) {
+            closeDropdowns();
+        }
+    }
+
+    // ====================== INIT ======================
+    window.onload = async () => {
+        // Check if user is logged in
+        if (!currentUserId) {
+            window.location.href = '/login.html';
+            return;
+        }
+
+        // Load user portfolio and watchlist
+        await loadUserPortfolio();
+        await loadUserWatchlist();
+
+        // Set grid to dark theme
+        document.getElementById("myGrid").className = "ag-theme-quartz-dark";
+
+        // Small delay to ensure grid is initialized properly
+        setTimeout(() => {
+            syncWithCache();
+        }, 100);
+    };
+</script>
+
+</body>
+</html>
